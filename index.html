@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ekspedisi Sehat & Bersih</title>
+<style>
+:root{
+  --pink:#ffd6e8;--peach:#ffe8d6;--blue:#d6ecff;--mint:#d6fff0;
+  --ink:#2d2a4a;--card:#ffffff;--accent:#ff6f91;--accent2:#4ecdc4;--gold:#ffb703;
+}
+*{box-sizing:border-box;font-family:'Comic Sans MS','Segoe UI',sans-serif;}
+html,body{height:100%;margin:0;}
+body{
+  background:linear-gradient(160deg,var(--peach),var(--pink) 40%,var(--blue) 75%,var(--mint));
+  color:var(--ink);min-height:100%;overflow-x:hidden;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+#bgdeco{position:fixed;inset:0;z-index:-2;pointer-events:none;opacity:.55;}
+#bgoverlay{position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:linear-gradient(90deg,transparent 0%,rgba(255,255,255,.75) 18%,rgba(255,255,255,.75) 82%,transparent 100%);}
+#app{position:relative;z-index:1;max-width:560px;margin:0 auto;padding:18px 16px 40px;min-height:100vh;}
+.card{background:var(--card);border-radius:22px;padding:20px;box-shadow:0 8px 24px rgba(0,0,0,.12);margin-bottom:14px;}
+h1,h2{margin:0 0 8px;}
+h1{font-size:1.5rem;color:var(--accent);}
+button{font-family:inherit;cursor:pointer;border:none;border-radius:14px;padding:12px 18px;font-size:1rem;font-weight:bold;}
+.btn-main{background:var(--accent);color:#fff;width:100%;}
+.btn-main:active{transform:scale(.97);}
+.btn-ghost{background:#eee;color:var(--ink);}
+input[type=text]{width:100%;padding:12px;border-radius:12px;border:2px solid #eee;font-size:1rem;}
+.avatar-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0;}
+.avatar-opt{font-size:2rem;text-align:center;padding:10px 0;border-radius:14px;background:#f6f6f6;border:3px solid transparent;}
+.avatar-opt.sel{border-color:var(--accent);background:#fff0f3;}
+#hud{display:flex;align-items:center;gap:10px;background:#fff;border-radius:18px;padding:8px 12px;margin-bottom:14px;box-shadow:0 4px 14px rgba(0,0,0,.08);flex-wrap:wrap;}
+#hud .pill{background:#f6f6f6;border-radius:10px;padding:4px 8px;font-size:.85rem;font-weight:bold;}
+#hud .spacer{flex:1;}
+.stage-card{display:flex;align-items:center;gap:14px;padding:14px;border-radius:18px;margin-bottom:10px;background:#f9f9f9;}
+.stage-card.active{background:#fff6e5;animation:pulseGlow 2s infinite;}
+.stage-card.done{background:#e8fff3;}
+.stage-card.locked{opacity:.55;}
+@keyframes pulseGlow{0%,100%{box-shadow:0 0 0 0 rgba(255,183,3,.4);}50%{box-shadow:0 0 0 8px rgba(255,183,3,0);}}
+.opt-btn{display:block;width:100%;text-align:left;background:#f6f6f6;margin:8px 0;padding:12px 14px;border-radius:14px;}
+.opt-btn.correct{background:#c8f7d4;}
+.opt-btn.wrong{background:#ffd3d3;}
+.small{font-size:.8rem;color:#888;}
+@media(max-width:480px){#bgdeco{transform:scale(.7);opacity:.4;}}
+</style>
+</head>
+<body>
+<div id="bgdeco"><svg viewBox="0 0 400 800" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
+<circle cx="40" cy="80" r="26" fill="#fff"/><circle cx="65" cy="90" r="20" fill="#fff"/><circle cx="20" cy="95" r="18" fill="#fff"/>
+<circle cx="360" cy="160" r="22" fill="#fff"/><circle cx="340" cy="150" r="16" fill="#fff"/>
+<path d="M0 760 Q100 700 200 760 T400 760 V800 H0 Z" fill="#bdeedd"/>
+<path d="M0 790 Q150 740 300 790 T400 790 V800 H0 Z" fill="#9fdfc8"/>
+<circle cx="350" cy="600" r="30" fill="#ffd27a"/><path d="M350 600 l10 -40 l10 40Z" fill="#ffd27a"/>
+<path d="M30 400 l15 -10 l15 10 v15 h-30Z" fill="#ff9aa2"/>
+</svg></div>
+<div id="bgoverlay"></div>
+<div id="app"></div>
+<script>
+let S={name:"",avatar:"🧒",poin:0,badges:[]};
+function load(){try{let s=localStorage.getItem("mpiSehat");if(s)S=Object.assign(S,JSON.parse(s));}catch(e){}}
+function save(){try{localStorage.setItem("mpiSehat",JSON.stringify(S));}catch(e){}}
+function addPoin(n){S.poin+=n;save();}
+function saveBadge(id){if(!S.badges.includes(id)){S.badges.push(id);save();}}
+let actx,masterGain,muted=false;
+function ensureAudio(){if(actx)return;try{actx=new(window.AudioContext||window.webkitAudioContext)();masterGain=actx.createGain();masterGain.gain.value=.4;masterGain.connect(actx.destination);}catch(e){}}
+function ding(ok){if(muted)return;ensureAudio();if(!actx)return;const t=actx.currentTime,o=actx.createOscillator(),g=actx.createGain();o.type="sine";o.frequency.value=ok?880:220;g.gain.setValueAtTime(.4,t);g.gain.exponentialRampToValueAtTime(.0001,t+.3);o.connect(g);g.connect(masterGain);o.start(t);o.stop(t+.3);}
+const app=document.getElementById("app");
+const AVATARS=["🧒","👧","🦸","🦸‍♀️","🐵","🐱","🦊","🐸"];
+const STAGES=[
+ {id:1,icon:"🥦",title:"Pos 1: Sayuran & Makanan Sehat",sub:"Kosakata & dialog sayuran"},
+ {id:2,icon:"🧼",title:"Pos 2: Kebersihan Diri",sub:"Kosakata & langkah kebersihan diri"},
+ {id:3,icon:"🏆",title:"Pos 3: Kuis Rangkuman",sub:"Segera hadir"},
+];
+function hud(){
+ return `<div id="hud"><span style="font-size:1.4rem">${S.avatar}</span><span class="pill">${S.name}</span>
+ <span class="pill">⭐ ${S.poin}</span><div class="spacer"></div>
+ <button class="btn-ghost" onclick="muted=!muted;renderMenu()">${muted?"🔇":"🔊"}</button></div>`;
+}
+function renderName(){
+ app.innerHTML=`<div class="card"><h1>🗺️ Ekspedisi Sehat & Bersih</h1>
+ <p>SDN Sapuro 05 Pekalongan — Kelas IV</p>
+ <p>Siapa namamu, penjelajah?</p>
+ <input id="nm" type="text" maxlength="18" placeholder="Tulis namamu...">
+ <div style="height:10px"></div>
+ <button class="btn-main" onclick="goAvatar()">Lanjut ➜</button></div>`;
+}
+function goAvatar(){
+ const v=document.getElementById("nm").value.trim();
+ if(!v){alert("Isi namamu dulu ya!");return;}
+ S.name=v;save();renderAvatar();
+}
+function renderAvatar(){
+ app.innerHTML=`<div class="card"><h2>Pilih avatarmu, ${S.name}!</h2>
+ <div class="avatar-grid">${AVATARS.map(a=>`<div class="avatar-opt${a===S.avatar?' sel':''}" onclick="pickAv('${a}')">${a}</div>`).join("")}</div>
+ <button class="btn-main" onclick="renderMenu()">Mulai Petualangan 🚀</button></div>`;
+}
+function pickAv(a){S.avatar=a;save();renderAvatar();}
+function renderMenu(){
+ app.innerHTML=hud()+`<div class="card"><h2>Peta Ekspedisi</h2><p class="small">Selesaikan tiap Pos untuk membuka Pos berikutnya.</p>
+ ${STAGES.map(st=>{
+   let cls=S.badges.includes(st.id)?"done":( (st.id===1||S.badges.includes(st.id-1)) ?"active":"locked");
+   let lock=cls==="locked";
+   return `<div class="stage-card ${cls}" ${lock?"":`onclick="openStage(${st.id})"`}>
+    <span style="font-size:2rem">${lock?"🔒":st.icon}</span>
+    <div><b>${st.title}</b><br><span class="small">${st.sub}${S.badges.includes(st.id)?" ✓ CLEAR!":""}</span></div></div>`;
+ }).join("")}
+ </div>
+ <button class="btn-ghost" onclick="if(confirm('Ganti nama/avatar? Progres tetap tersimpan.')){renderName();}">Ganti nama/avatar</button>`;
+}
+function openStage(id){
+ if(id===1)return startStage1();
+ if(id===2)return startStage2();
+ alert("Pos ini sedang disiapkan untuk tahap berikutnya 🙂");
+}
+// ---------- STAGE 1 ----------
+const Q1=[
+ {q:'Dimas suka makan sayur berwarna hijau dan berbentuk daun kecil. Dalam bahasa Indonesia, "spinach" artinya ….',o:["Bayam","Kol","Terong","Wortel"],c:0},
+ {q:"Warna wortel segar adalah ….",o:["Ungu","Oranye","Biru","Hitam"],c:1},
+ {q:'Perhatikan kelompok kata: "broccoli, cabbage, eggplant, potato". Semua kata itu termasuk ….',o:["Buah","Hewan","Sayuran","Minuman"],c:2},
+ {q:"Ibu ingin membuat sup sayur. Ia butuh sayuran panjang berwarna oranye. Sayuran itu adalah ….",o:["Carrot","Corn","Cabbage","Eggplant"],c:0},
+ {q:'Dinda: "Does your brother like eggplant?" Wulan: "No, he …. He likes broccoli."',o:["does","doesn't","is","isn't"],c:1},
+ {q:"Dimas makan bayam dan wortel setiap hari karena membuat tubuhnya menjadi ….",o:["lemah","sakit","sehat","lapar"],c:2},
+ {q:'Fajar: "I want to buy a green vegetable with a round shape like a ball." Penjual memberikan sayuran itu. Sayuran yang dibeli Fajar adalah ….',o:["Potato","Cabbage","Carrot","Corn"],c:1},
+ {q:"Nadia suka wortel & tomat, tidak suka bayam. Satria suka bayam & jagung, tidak suka wortel. Pernyataan yang BENAR adalah ….",o:["Nadia suka bayam","Satria suka wortel","Nadia suka tomat","Satria tidak suka jagung"],c:2},
+ {q:"Susun kata acak ini jadi kalimat benar: vegetables (1) – eating (2) – healthy (3) – like (4) – we (5)",o:["We like eating healthy vegetables","Vegetables we like healthy eating","Eating we healthy like vegetables","Healthy we vegetables like eating"],c:0},
+ {q:"Kata bahasa Inggris untuk 'terong' adalah ….",o:["Potato","Eggplant","Cabbage","Corn"],c:1},
+ {q:"Tomat berwarna merah, sedangkan jagung (corn) berwarna ….",o:["Hijau","Kuning","Biru","Hitam"],c:1},
+ {q:'Satria: "Do you like spinach?" Beni: "No, I …. I prefer carrot."',o:["do","don't","am","isn't"],c:1},
+];
+let qi1=0,correct1=0;
+function startStage1(){qi1=0;correct1=0;renderQ1();}
+function renderQ1(){
+ if(qi1>=Q1.length)return finishStage1();
+ const Q=Q1[qi1];
+ app.innerHTML=hud()+`<div class="card"><p class="small">Pos 1 • Soal ${qi1+1}/${Q1.length}</p>
+ <h2>${Q.q}</h2>
+ ${Q.o.map((op,i)=>`<button class="opt-btn" id="o${i}" onclick="answer1(${i})">${op}</button>`).join("")}
+ </div>`;
+}
+function answer1(i){
+ const Q=Q1[qi1];
+ document.querySelectorAll(".opt-btn").forEach(b=>b.onclick=null);
+ document.getElementById("o"+Q.c).classList.add("correct");
+ if(i===Q.c){correct1++;addPoin(100);ding(true);}
+ else{document.getElementById("o"+i).classList.add("wrong");ding(false);}
+ setTimeout(()=>{qi1++;renderQ1();},900);
+}
+function finishStage1(){
+ const bonus= correct1===Q1.length?50:0;
+ if(bonus)addPoin(bonus);
+ saveBadge(1);
+ app.innerHTML=hud()+`<div class="card" style="text-align:center">
+ <div style="font-size:3rem">🎉</div><h2>Pos 1 Selesai, ${S.name}!</h2>
+ <p>Benar ${correct1} dari ${Q1.length} soal.${bonus?" +Bonus 50 karena sempurna! 🌟":""}</p>
+ <button class="btn-main" onclick="renderMenu()">Kembali ke Peta</button></div>`;
+}
+// ---------- STAGE 2 ----------
+const Q2=[
+ {q:'"Brush your teeth" dalam bahasa Indonesia berarti ….',o:["Sikat gigi","Cuci tangan","Sisir rambut","Potong kuku"],c:0},
+ {q:"We use soap and water to …. our hands.",o:["wash","comb","brush","cut"],c:0},
+ {q:"Rambut Kirana sangat berantakan setelah bangun tidur. She needs a …. to tidy up her hair.",o:["towel","comb","soap","nail clipper"],c:1},
+ {q:"Setelah main bola di lapangan becek, badan Bayu sangat kotor. He should …. immediately.",o:["take a bath","cut his nails","brush his teeth","comb his hair"],c:0},
+ {q:"We brush our teeth twice a day using a toothbrush and ….",o:["shampoo","toothpaste","soap","towel"],c:1},
+ {q:"Mengapa kita harus mencuci tangan sebelum makan?",o:["Supaya tangan wangi","Supaya kuman di tangan hilang dan tubuh tetap sehat","Supaya tangan terlihat putih","Karena disuruh ibu guru saja"],c:1},
+ {q:"Urutkan langkah mencuci tangan yang benar: (1) Gosok tangan dengan sabun 20 detik (2) Keringkan tangan dengan handuk (3) Basahi tangan dengan air mengalir (4) Bilas tangan dengan air sampai bersih",o:["3-1-4-2","1-2-3-4","2-3-1-4","4-3-1-2"],c:0},
+ {q:'Teks: "Rafi selalu makan cokelat manis sebelum tidur, dan tidak pernah menyikat gigi di malam hari." Masalah apa yang mungkin dialami Rafi?',o:["Giginya berlubang","Rambutnya rontok","Kukunya panjang","Badannya kurus"],c:0},
+ {q:"Barang-barang: (1) shampo (2) gunting kuku (3) sabun (4) handuk. Jika Sasha ingin keramas dan mandi, barang mana yang TIDAK ia perlukan?",o:["shampo","gunting kuku","sabun","handuk"],c:1},
+ {q:"Temanmu, Teguh, punya kuku panjang dan kotor. Sebagai teman yang baik, apa yang sebaiknya kamu katakan?",o:["Ayo potong kukumu supaya bersih dan sehat","Biarkan saja, tidak masalah","Jangan dekati dia","Itu bukan urusanku"],c:0},
+ {q:"Setelah mandi, kita mengeringkan tubuh yang basah menggunakan …. yang bersih.",o:["shampoo","towel","soap","comb"],c:1},
+ {q:"Sebelum berangkat sekolah, Lila selalu mencuci rambutnya menggunakan …. supaya rambutnya wangi.",o:["soap","shampoo","toothpaste","towel"],c:1},
+];
+let qi2=0,correct2=0;
+function startStage2(){qi2=0;correct2=0;renderQ2();}
+function renderQ2(){
+ if(qi2>=Q2.length)return finishStage2();
+ const Q=Q2[qi2];
+ app.innerHTML=hud()+`<div class="card"><p class="small">Pos 2 • Soal ${qi2+1}/${Q2.length}</p>
+ <h2>${Q.q}</h2>
+ ${Q.o.map((op,i)=>`<button class="opt-btn" id="p${i}" onclick="answer2(${i})">${op}</button>`).join("")}
+ </div>`;
+}
+function answer2(i){
+ const Q=Q2[qi2];
+ document.querySelectorAll(".opt-btn").forEach(b=>b.onclick=null);
+ document.getElementById("p"+Q.c).classList.add("correct");
+ if(i===Q.c){correct2++;addPoin(100);ding(true);}
+ else{document.getElementById("p"+i).classList.add("wrong");ding(false);}
+ setTimeout(()=>{qi2++;renderQ2();},900);
+}
+function finishStage2(){
+ const bonus=correct2===Q2.length?50:0;
+ if(bonus)addPoin(bonus);
+ saveBadge(2);
+ app.innerHTML=hud()+`<div class="card" style="text-align:center">
+ <div style="font-size:3rem">🎉</div><h2>Pos 2 Selesai, ${S.name}!</h2>
+ <p>Benar ${correct2} dari ${Q2.length} soal.${bonus?" +Bonus 50 karena sempurna! 🌟":""}</p>
+ <button class="btn-main" onclick="renderMenu()">Kembali ke Peta</button></div>`;
+}
+load();
+if(!S.name)renderName();else renderMenu();
+</script>
+</body>
+</html>
